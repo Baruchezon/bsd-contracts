@@ -142,6 +142,12 @@ footer a{color:var(--navy);text-decoration:none;}
   #printArea { display: block !important; }
   @page { margin: 0; size: A4; }
 }
+.cooperation-terms p{margin:0 0 8px;line-height:1.55;}
+#contractBox:has(.cooperation-terms){max-height:none;}
+#printArea.cooperation-print{width:210mm;}
+#printArea.cooperation-print>div{padding:12mm!important;}
+.cooperation-print #pr_contractContent{font-size:13px;}
+.cooperation-print #pr_contractContent p{overflow-wrap:anywhere;}
 </style>
 </head>
 <body>
@@ -373,6 +379,18 @@ footer a{color:var(--navy);text-decoration:none;}
 let hasSigned = false, sigDataUrl = null, confirmTime = null;
 let agreementType = 'broker';
 
+const cooperationToken = new URLSearchParams(location.search).get('offer');
+let cooperationOffer = null;
+const COOPERATION_CONTRACT_HTML = `
+  <div class="cooperation-terms">
+    <p><strong>הצדדים.</strong> BE עסקים ויזמות בע״מ, הפועלת בשם BSD Business Brokers Israel (״BSD״), והמתווך או הסוכן העצמאי שפרטיו וחתימתו מטה (״המתווך״), מסכימים לשתף פעולה בהפניית קונים, מוכרים ועסקים ולקדם את העסקאות יחד.</p>
+    <p><strong>עסקאות וסודיות.</strong> BSD תוכל להעביר למתווך עסקאות מתאימות. בשלב הראשון יועבר תקציר אנונימי בלבד. המתווך ישמור בסודיות את פרטי העסקאות, הלקוחות והמסמכים, ישתמש בהם לצורך שיתוף הפעולה בלבד, ויעביר מידע לצד שלישי רק באישור מראש ובכתב של BSD. חובת הסודיות חלה גם לאחר סיום ההתקשרות.</p>
+    <p><strong>קונים ומוכרים.</strong> המתווך ידאג שהקונה שהפנה יחתום עם BSD על הסכם ההתקשרות והסכם שמירת הסודיות שלה לפני קבלת פרטים מזהים או חומר מלא. אם המתווך מביא עסק למכירה, הוא יעביר ל־BSD, בהסכמת בעל העסק, את הפרטים והמסמכים הדרושים להכנת תיק מכירה. הטיפול בשיווק העסק יתחיל לאחר הכנת התיק. הסכמי ההתקשרות עם הקונים והמוכרים ייחתמו מול BSD.</p>
+    <p><strong>חלוקת עמלה.</strong> חלק המתווך הוא <strong><bdi id="cooperationPct"></bdi>%</strong> מתוך עמלת התיווך ש־BSD קיבלה בפועל מהצד שהמתווך יצר עמו את הקשר והביא לעסקה, בין שהוא הקונה ובין שהוא המוכר. BSD זכאית ליתרה. עמלה ששילם הצד השני אינה נכללת בחישוב. הצד שהמתווך הביא יתועד בעת ההפניה.</p>
+    <p><strong>מועד התשלום.</strong> BSD תעביר למתווך את חלקו בתוך שלושה ימים מקבלת עמלת התיווך בפועל מהצד שהביא. אם העמלה משולמת בתשלומים, המתווך יקבל את אותו אחוז מכל תשלום בנפרד בתוך שלושה ימים ממועד קבלתו בפועל ב־BSD.</p>
+    <p><strong>שיתוף פעולה עצמאי.</strong> הצדדים ישתפו פעולה בתום לב ויכבדו את הקשרים שנוצרו במסגרת העסקה. המתווך פועל כעצמאי וכל צד רשאי לסיים את ההתקשרות בהודעה בכתב. סיום ההתקשרות אינו מבטל זכאות לעמלה בעסקאות שהמתווך הפנה לפני הסיום, בכפוף לקבלת העמלה בפועל.</p>
+  </div>`;
+
 /* ─────────── CONTRACT TEMPLATE ─────────── */
 const BROKER_CONTRACT_HTML = `
   <div class="c-header">
@@ -502,10 +520,18 @@ document.addEventListener('DOMContentLoaded', () => {
   const cn = 'BSD-'+now.getFullYear()+'-'+String(Math.floor(Math.random()*9000)+1000);
   document.getElementById('contractNum').textContent = cn;
   document.getElementById('f_date').value = ds + ' ' + ts;
-  document.getElementById('contractBox').innerHTML = BROKER_CONTRACT_HTML;
+  const contract = document.getElementById('contractBox');
+  contract.innerHTML = cooperationToken ? 'טוען את ההסכם...' : BROKER_CONTRACT_HTML;
+  if (cooperationToken){
+    document.getElementById('printArea').classList.add('cooperation-print');
+    document.getElementById('f_name').maxLength = 100;
+    document.getElementById('f_entity').maxLength = 100;
+    document.getElementById('f_address').maxLength = 140;
+    document.getElementById('f_notes').maxLength = 180;
+  }
 
   // URL params
-  const p = new URLSearchParams(window.location.search);
+  const p = cooperationToken ? new URLSearchParams() : new URLSearchParams(window.location.search);
   let hasParams = false;
 
   function setField(id, val, lock) {
@@ -549,14 +575,33 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('dateLock').textContent='(נעול)';
     hasParams = true;
   }
-  applyPercents(p);
+  if (!cooperationToken) applyPercents(p);
   if (p.get('brokerId')) { hasParams = true; }
   if (p.get('notesId') || (p.get('notes') && p.get('notes').trim())) hasParams = true;
-  agreementNotesReady = loadAgreementNotes(p);
+  agreementNotesReady = cooperationToken ? loadCooperationOffer() : loadAgreementNotes(p);
   if (hasParams) document.getElementById('prefillBanner').classList.add('show');
 
   initSigPad();
 });
+
+async function loadCooperationOffer(){
+  const contract = document.getElementById('contractBox');
+  const submit = document.querySelector('#mainContent .btn-submit');
+  submit.disabled = true;
+  try {
+    if (!/^[0-9a-f-]{36}$/i.test(cooperationToken) || !bsdNotesClient) throw new Error('Invalid offer');
+    const {data, error} = await bsdNotesClient.rpc('get_broker_cooperation', {p_token:cooperationToken});
+    const offer = data?.[0];
+    if (error || !offer?.id || !Number.isFinite(Number(offer.pct))) throw new Error('Unavailable offer');
+    cooperationOffer = offer;
+    contract.innerHTML = COOPERATION_CONTRACT_HTML;
+    document.getElementById('cooperationPct').textContent = String(offer.pct);
+    submit.disabled = false;
+    requestAnimationFrame(checkScroll);
+  } catch {
+    contract.textContent = 'תוקף הקישור פג או שהופק קישור חדש. פנו ל־BSD לקבלת הקישור המעודכן.';
+  }
+}
 
 /* ─────────── SCROLL ─────────── */
 function checkScroll() {
@@ -642,7 +687,10 @@ function validate() {
   // Phone
   const ph = document.getElementById('f_phone').value.trim();
   const phErr = document.getElementById('err_phone');
-  if (!ph || !/^0[0-9\-\s]{8,12}$/.test(ph)) { document.getElementById('f_phone').classList.add('error'); phErr.classList.add('show'); ok=false; }
+  const validPhone = cooperationOffer
+    ? /^(?:0[0-9]{8,9}|\+[1-9][0-9]{7,14}|972[1-9][0-9]{7,8})$/.test(ph.replace(/[\s().-]/g, ''))
+    : /^0[0-9\-\s]{8,12}$/.test(ph);
+  if (!validPhone) { document.getElementById('f_phone').classList.add('error'); phErr.classList.add('show'); ok=false; }
   else { document.getElementById('f_phone').classList.remove('error'); phErr.classList.remove('show'); }
 
   // Email
@@ -663,6 +711,7 @@ function validate() {
 /* ─────────── SUBMIT ─────────── */
 async function submitForm() {
   try { await agreementNotesReady; } catch (e) {}
+  if (cooperationToken && !cooperationOffer) return;
   if (!validate()) {
     const firstErr = document.querySelector('.fg input.error, .sig-err');
     if (firstErr) firstErr.scrollIntoView({behavior:'smooth',block:'center'});
@@ -679,11 +728,9 @@ async function submitForm() {
   const cid    = document.getElementById('contractNum').textContent;
   const params0b = new URLSearchParams(window.location.search);
   const commType = params0b.get('commissionType') || 'הפניה';
-  const referralPct = document.getElementById('ct_pct').textContent;
-  const fullPct = document.getElementById('ct_pct2').textContent;
-  const chosenPct = commType === 'טיפול מלא' ? fullPct : referralPct;
+  const chosenPct = cooperationOffer ? cooperationOffer.pct : document.getElementById(commType === 'טיפול מלא' ? 'ct_pct2' : 'ct_pct').textContent;
   const minFee = chosenPct + '%';
-  const comm   = commType + ' ' + chosenPct + '%';
+  const comm = cooperationOffer ? minFee + ' מעמלת הצד שהמתווך הביא' : commType + ' ' + minFee;
   const sigTime= confirmTime ? confirmTime.toLocaleDateString('he-IL')+' '+confirmTime.toLocaleTimeString('he-IL') : dt;
 
   const id_n   = document.getElementById('f_id').value;
@@ -723,7 +770,7 @@ ${notesLine}🔢 *מספר הסכם:* ${cid}
   const bsdLinkParams = new URLSearchParams(window.location.search);
   const bsdUuid = v => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || '')) ? String(v) : undefined;
   // brokerId was referenced below but never defined (ReferenceError before the server save); defined here.
-  const brokerId = bsdUuid(bsdLinkParams.get('brokerId')) || (bsdLinkParams.get('rt') === 'brokers' ? bsdUuid(bsdLinkParams.get('rid')) : undefined);
+  const brokerId = cooperationOffer?.id || bsdUuid(bsdLinkParams.get('brokerId')) || (bsdLinkParams.get('rt') === 'brokers' ? bsdUuid(bsdLinkParams.get('rid')) : undefined);
 
   await BsdSigningDelivery.begin({
     pageKey: 'broker',
@@ -756,7 +803,8 @@ ${notesLine}🔢 *מספר הסכם:* ${cid}
             entity: entity,
             address: addr,
             city: document.getElementById('f_city').value,
-            broker_id: brokerId
+            broker_id: brokerId,
+            cooperation_token: cooperationOffer ? cooperationToken : undefined
           }
         }
       };
@@ -840,6 +888,14 @@ function buildPdfDocument() {
       const pdfH = pdf.internal.pageSize.getHeight();
       const canvasW = canvas.width;
       const canvasH = canvas.height;
+      if (cooperationOffer){
+        const scale = Math.min(pdfW / canvasW, pdfH / canvasH);
+        const width = canvasW * scale;
+        pdf.addImage(canvas.toDataURL('image/jpeg', bsdJpegQuality), 'JPEG', (pdfW - width) / 2, 0, width, canvasH * scale);
+        area.style.display = 'none';
+        resolve({ pdf, filename });
+        return;
+      }
       const ratio = pdfW / canvasW;
       const pageHeightPx = pdfH / ratio;
       let y = 0;
