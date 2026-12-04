@@ -198,9 +198,9 @@ footer a{color:var(--navy);text-decoration:none;}
       </div>
 
       <div class="fg">
-        <label>ת.ז. / ח.פ. <span class="opt">(לא חובה)</span></label>
-        <input type="text" id="f_id" placeholder="מספר ת.ז. או ח.פ.">
-        <div class="err" id="err_id">שדה חובה</div>
+        <label for="f_id">מספר ח״פ, עוסק מורשה או תעודת זהות <span class="req">*</span></label>
+        <input type="text" id="f_id" dir="ltr" inputmode="numeric" maxlength="20" placeholder="9 ספרות" required aria-describedby="err_id">
+        <div class="err" id="err_id">יש להזין מספר ח״פ, עוסק מורשה או תעודת זהות בן 9 ספרות</div>
       </div>
 
       <div class="fg">
@@ -333,8 +333,8 @@ footer a{color:var(--navy);text-decoration:none;}
       <tr style="background:#F4F5F7;">
         <td style="padding:8px 12px;font-weight:600;width:25%;">שם מלא:</td>
         <td style="padding:8px 12px;" id="pr_name"></td>
-        <td style="padding:8px 12px;font-weight:600;width:25%;">ת.ז. / ח.פ.:</td>
-        <td style="padding:8px 12px;" id="pr_id"></td>
+        <td style="padding:8px 12px;font-weight:600;width:25%;">מספר ח״פ, עוסק מורשה או ת״ז</td>
+        <td id="pr_id" dir="ltr" style="padding:8px 12px;text-align:right;"></td>
       </tr>
       <tr>
         <td style="padding:8px 12px;font-weight:600;">חברה / עוסק:</td>
@@ -710,6 +710,10 @@ function clearSig() {
 }
 
 /* ─────────── VALIDATE ─────────── */
+function brokerRegistrationNumber() {
+  return document.getElementById('f_id').value.replace(/[\s.-]/g, '');
+}
+
 function validate() {
   let ok = true;
   function req(id, errId) {
@@ -720,6 +724,12 @@ function validate() {
   }
   req('f_name','err_name'); req('f_last_name','err_last_name');
   req('f_entity','err_entity'); req('f_city','err_city');
+
+  const validId = /^\d{9}$/.test(brokerRegistrationNumber());
+  document.getElementById('f_id').classList.toggle('error', !validId);
+  document.getElementById('f_id').setAttribute('aria-invalid', String(!validId));
+  document.getElementById('err_id').classList.toggle('show', !validId);
+  if (!validId) ok = false;
 
   // Phone
   const ph = document.getElementById('f_phone').value.trim();
@@ -770,7 +780,7 @@ async function submitForm() {
   const comm = cooperationOffer ? minFee + ' מעמלת הצד שהמתווך הביא' : commType + ' ' + minFee;
   const sigTime= confirmTime ? confirmTime.toLocaleDateString('he-IL')+' '+confirmTime.toLocaleTimeString('he-IL') : dt;
 
-  const id_n   = document.getElementById('f_id').value;
+  const id_n   = brokerRegistrationNumber();
   const entity = document.getElementById('f_entity').value.trim() || '-';
   const address = document.getElementById('f_address').value.trim();
   const city = document.getElementById('f_city').value.trim();
@@ -787,7 +797,7 @@ async function submitForm() {
 `🔔 *הסכם חתום חדש – BSD (הסכם מתווך)*
 
 👤 *שם:* ${name}
-📋 *ח.פ./ת.ז.:* ${id_n}
+📋 *מספר ח״פ, עוסק מורשה או ת״ז:* ${id_n}
 ${entityLine}📱 *טלפון:* ${phone}
 📧 *אימייל:* ${email}
 🏠 *כתובת:* ${addr}
