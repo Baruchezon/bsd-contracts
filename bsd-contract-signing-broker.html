@@ -387,8 +387,12 @@ const COOPERATION_CONTRACT_HTML = `
     <p><strong>עסקאות וסודיות.</strong> ברוך איזון יוכל להעביר למתווך עסקאות מתאימות. בשלב הראשון יועבר תקציר אנונימי בלבד. המתווך ישמור בסודיות את פרטי העסקאות, הלקוחות והמסמכים, ישתמש בהם לצורך שיתוף הפעולה בלבד, ויעביר מידע לצד שלישי רק באישור מראש ובכתב של ברוך איזון. חובת הסודיות חלה גם לאחר סיום ההתקשרות.</p>
     <p><strong>קונים ומוכרים.</strong> המתווך ידאג שהקונה שהפנה יחתום עם ברוך איזון על הסכם ההתקשרות והסכם שמירת הסודיות שלו לפני קבלת פרטים מזהים או חומר מלא. אם המתווך מביא עסק למכירה, הוא יעביר לברוך איזון, בהסכמת בעל העסק, את הפרטים והמסמכים הדרושים להכנת תיק מכירה. הטיפול בשיווק העסק יתחיל לאחר הכנת התיק. הסכמי ההתקשרות עם הקונים והמוכרים ייחתמו מול ברוך איזון.</p>
     <p><strong>חלוקת עמלה.</strong> חלק המתווך הוא <strong><bdi id="cooperationPct"></bdi>%</strong> מתוך עמלת התיווך שברוך איזון קיבל בפועל מהצד שהמתווך יצר עמו את הקשר והביא לעסקה, בין שהוא הקונה ובין שהוא המוכר. ברוך איזון זכאי ליתרה. עמלה ששילם הצד השני אינה נכללת בחישוב. הצד שהמתווך הביא יתועד בעת ההפניה.</p>
-    <p><strong>מועד התשלום.</strong> ברוך איזון יעביר למתווך את חלקו בתוך שלושה ימים מקבלת עמלת התיווך בפועל מהצד שהביא. אם העמלה משולמת בתשלומים, המתווך יקבל את אותו אחוז מכל תשלום בנפרד בתוך שלושה ימים ממועד קבלתו בפועל אצל ברוך איזון.</p>
+    <p><strong>מועד התשלום.</strong> חלקו של המתווך ישולם כנגד כל תקבול בפועל מהצד שהביא, בתוך שלושה ימים מקבלתו. אם הלקוח משלם בתשלומים, חלק המתווך מחושב ומשולם בגין כל תשלום בנפרד. אם נקבעו להלן מדרגות, שיעורים או מועדי תשלום אחרים, יחול הסיכום המיוחד. בכל מקרה, תשלום למתווך מותנה בקבלת העמלה בפועל מהצד שהביא.</p>
     <p><strong>שיתוף פעולה עצמאי.</strong> הצדדים ישתפו פעולה בתום לב ויכבדו את הקשרים שנוצרו במסגרת העסקה. המתווך פועל כעצמאי וכל צד רשאי לסיים את ההתקשרות בהודעה בכתב. סיום ההתקשרות אינו מבטל זכאות לעמלה בעסקאות שהמתווך הפנה לפני הסיום, בכפוף לקבלת העמלה בפועל.</p>
+    <section id="cooperationSpecialTerms" hidden>
+      <p><strong>תנאים מיוחדים מוסכמים.</strong></p>
+      <p id="cooperationSpecialTermsText" style="white-space:pre-wrap;overflow-wrap:anywhere;"></p>
+    </section>
   </div>`;
 
 /* ─────────── CONTRACT TEMPLATE ─────────── */
@@ -591,12 +595,25 @@ async function loadCooperationOffer(){
   submit.disabled = true;
   try {
     if (!/^[0-9a-f-]{36}$/i.test(cooperationToken) || !bsdNotesClient) throw new Error('Invalid offer');
-    const {data, error} = await bsdNotesClient.rpc('get_broker_cooperation', {p_token:cooperationToken});
+    const {data, error} = await bsdNotesClient.rpc('get_broker_cooperation_offer', {p_token:cooperationToken});
     const offer = data?.[0];
     if (error || !offer?.id || !Number.isFinite(Number(offer.pct))) throw new Error('Unavailable offer');
     cooperationOffer = offer;
     contract.innerHTML = COOPERATION_CONTRACT_HTML;
     document.getElementById('cooperationPct').textContent = String(offer.pct);
+    if (offer.terms){
+      document.getElementById('cooperationSpecialTermsText').textContent = offer.terms;
+      document.getElementById('cooperationSpecialTerms').hidden = false;
+    }
+    for (const [id, value, locked] of [
+      ['f_name', offer.name, true], ['f_phone', offer.phone, true],
+      ['f_email', offer.email, false], ['f_entity', offer.office, false]
+    ]){
+      if (!value) continue;
+      const field = document.getElementById(id);
+      field.value = value;
+      field.readOnly = locked;
+    }
     submit.disabled = false;
     requestAnimationFrame(checkScroll);
   } catch {
@@ -689,7 +706,7 @@ function validate() {
   const ph = document.getElementById('f_phone').value.trim();
   const phErr = document.getElementById('err_phone');
   const validPhone = cooperationOffer
-    ? /^(?:0[0-9]{8,9}|\+[1-9][0-9]{7,14}|972[1-9][0-9]{7,8})$/.test(ph.replace(/[\s().-]/g, ''))
+    ? (cooperationOffer.phone === ph || /^(?:0[0-9]{8,9}|\+[1-9][0-9]{7,14}|972[1-9][0-9]{7,8})$/.test(ph.replace(/[\s().-]/g, '')))
     : /^0[0-9\-\s]{8,12}$/.test(ph);
   if (!validPhone) { document.getElementById('f_phone').classList.add('error'); phErr.classList.add('show'); ok=false; }
   else { document.getElementById('f_phone').classList.remove('error'); phErr.classList.remove('show'); }
