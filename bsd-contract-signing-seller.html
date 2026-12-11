@@ -152,7 +152,7 @@ footer a{color:var(--navy);text-decoration:none;}
     <div class="logo-text">
       <div class="brand">BSD Business Brokers Israel</div>
       <div class="sub">bsd-bbi.co.il</div>
-      <div style="font-size:.6rem;color:#b7bcc8;margin-top:2px;">גרסה 28.07.2026 21:39</div>
+      <div style="font-size:.6rem;color:#b7bcc8;margin-top:2px;">גרסה 11.12.2026 14:00</div>
     </div>
   </div>
   <div class="header-title" id="pageTitle">הסכם התקשרות עם מוכר עסק</div>
@@ -387,7 +387,9 @@ let hasSigned = false, sigDataUrl = null, confirmTime = null;
 let agreementType = 'seller';
 
 /* ─────────── CONTRACT TEMPLATE ─────────── */
-function sellerContractHtml(updatedTerms) {
+// 11.12.2026 (Baruch): payTerms1211 = new payment terms (links with sellerTerms=20261211): opening fee immediately on signing,
+// success fee pro-rata to each payment received from the buyer, fully paid within 4 months of the binding deal, opening fee offset from the last payment.
+function sellerContractHtml(updatedTerms, payTerms1211) {
   return `
   <div class="c-header">
     <h2>הסכם התקשרות עם מוכר עסק</h2>
@@ -426,12 +428,12 @@ function sellerContractHtml(updatedTerms) {
     <tbody>
       <tr>
         <td>דמי פתיחת תיק (חד-פעמי)</td>
-        <td>עם חתימת ההסכם</td>
+        <td>${payTerms1211 ? 'מיד עם חתימת הסכם זה' : 'עם חתימת ההסכם'}</td>
         <td><span id="ct_oneTime">4,000</span> ₪ + מע"מ</td>
       </tr>
       <tr class="bold-row">
         <td>שכר הצלחה${updatedTerms ? '' : '<br><small>בעת השלמת עסקה מחייבת</small>'}</td>
-        <td>${updatedTerms ? 'תוך 7 ימים מקבלת התמורה הראשונה מהקונה, בכפוף להסדר הפריסה בסעיף 5.2' : 'תוך 7 ימים מחתימת הסכם מחייב'}</td>
+        <td>${payTerms1211 ? 'עם קבלת התמורה מהקונה, באופן יחסי לכל תשלום, ולא יאוחר מ-4 חודשים מחתימת ההסכם המחייב (סעיף 5.2)' : updatedTerms ? 'תוך 7 ימים מקבלת התמורה הראשונה מהקונה, בכפוף להסדר הפריסה בסעיף 5.2' : 'תוך 7 ימים מחתימת הסכם מחייב'}</td>
         <td><span class="ct_minFee">35,000</span> ₪ + מע"מ<br><span id="ct_commission_flat">או <span id="ct_commission">5</span>% + מע"מ מכלל התמורה בעסקה</span><span id="ct_commission_tiered" style="display:none;">או לפי מדרגות העמלה המפורטות בסעיף 5.1 להלן + מע"מ מכלל התמורה בעסקה</span></td>
       </tr>
     </tbody>
@@ -439,12 +441,12 @@ function sellerContractHtml(updatedTerms) {
 
   <p id="p_fee_51"><strong>5.1</strong> במקרה שבו ייחתם הסכם מכירה, השקעה, שותפות או כל הסכם מחייב אחר מול קונה או גורם שהוצג למוכר על ידי BSD, ישלם המוכר ל-BSD / ברוך איזון שכר טרחה בסך <span class="ct_minFee">35,000</span> ₪ בתוספת מע"מ, או 5% בתוספת מע"מ מכלל התמורה בעסקה (כהגדרתה בסעיף 5.3 להלן) – לפי מה שסוכם בין הצדדים.</p>
   <div id="tieredFeeBlock" style="display:none;"></div>
-  <p><strong>5.2</strong> ${updatedTerms
+  <p><strong>5.2</strong> ${payTerms1211 ? 'שכר ההצלחה ישולם ל־BSD בתוך 7 ימים מכל מועד שבו המוכר מקבל תמורה מהקונה על חשבון העסקה. אם התמורה משולמת בתשלומים, שכר ההצלחה ישולם באופן יחסי לכל תשלום שהתקבל, לפי חלקו של אותו תשלום מתוך כלל התמורה. בכל מקרה, מלוא שכר ההצלחה ישולם לא יאוחר מתום 4 חודשים ממועד חתימת ההסכם המחייב עם הקונה, גם אם עד אותו מועד המוכר טרם קיבל את מלוא התמורה.' : updatedTerms
     ? 'המוכר ישלם את שכר ההצלחה בתוך 7 ימים ממועד קבלת התשלום הראשון או תמורה ראשונה אחרת שהעביר לו הקונה על חשבון העסקה. אם התמורה בעסקה נפרסת לתשלומים, BSD והמוכר רשאים לקבוע בכתב פריסה נפרדת לשכר ההצלחה. במקרה זה התשלום הראשון של שכר ההצלחה ישולם בתוך 7 ימים ממועד קבלת התמורה הראשונה, ומלוא היתרה תשולם לכל המאוחר בתוך 6 חודשים מאותו מועד. מועדי תשלום שכר ההצלחה לפי הפריסה אינם תלויים במועדי יתר התשלומים מהקונה.'
     : 'שכר הטרחה ישולם בתוך 7 ימים ממועד חתימת הסכם מחייב, אלא אם סוכם אחרת בכתב.'}</p>
   <p><strong>5.3</strong> "כלל התמורה" פירושה מלוא היקף התמורה בקשר לעסקה, מכל סוג ובכל דרך שבה תשולם או תועבר, לרבות התמורה בגין העסק, הפעילות, המוניטין, הציוד, הנכסים, הזכויות והמלאי, וכן התחייבויות שיילקחו על ידי הקונה, ככל שהן חלק מהעסקה. שיעור שכר הטרחה יחושב מתוך כלל התמורה כאמור, לרבות במקרה שבו רכיב מרכיבי התמורה (ובכלל זה מלאי) משולם בנפרד, בתשלומים, לפי ספירה בפועל, לפי מכירה עתידית, או בכל מתווה תשלום אחר שסוכם בין הקונה למוכר, ככל שהוא מהווה חלק מהעסקה.</p>
 
-  ${updatedTerms ? '<p><strong>5.4</strong> דמי פתיחת תיק המכירה ששילם המוכר בפועל ל־BSD יקוזזו משכר ההצלחה של אותה עסקה. סכום הקיזוז ושכר ההצלחה יחושבו לפני מע״מ. יתרת שכר ההצלחה לאחר הקיזוז לא תפחת מאפס.</p>' : ''}
+  ${payTerms1211 ? '<p><strong>5.4</strong> דמי פתיחת התיק ששילם המוכר בפועל ל־BSD יקוזזו מהתשלום האחרון של שכר ההצלחה בעסקה. אם התשלום האחרון נמוך מדמי פתיחת התיק, יתרת הקיזוז תקוזז מהתשלום שלפניו. הקיזוז ושכר ההצלחה יחושבו לפני מע״מ, וסך שכר ההצלחה לאחר הקיזוז לא יפחת מאפס.</p>' : updatedTerms ? '<p><strong>5.4</strong> דמי פתיחת תיק המכירה ששילם המוכר בפועל ל־BSD יקוזזו משכר ההצלחה של אותה עסקה. סכום הקיזוז ושכר ההצלחה יחושבו לפני מע״מ. יתרת שכר ההצלחה לאחר הקיזוז לא תפחת מאפס.</p>' : ''}
 
   <div class="sec-title">${updatedTerms ? '6. זכאות לשכר הצלחה בעקבות הצגת קונה' : '6. תוקף הצגת קונה'}</div>
   <p>${updatedTerms
@@ -589,8 +591,9 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('contractNum').textContent = cn;
   document.getElementById('f_date').value = ds + ' ' + ts;
   const p = new URLSearchParams(window.location.search);
-  // Links sent before this revision retain the seller terms they originally showed.
-  document.getElementById('contractBox').innerHTML = sellerContractHtml(p.get('sellerTerms') === '20261122');
+  // Links sent before a revision retain the seller terms they originally showed.
+  const sellerTermsVer = p.get('sellerTerms');
+  document.getElementById('contractBox').innerHTML = sellerContractHtml(sellerTermsVer === '20261122' || sellerTermsVer === '20261211', sellerTermsVer === '20261211');
   let hasParams = false;
 
   function setField(id, val, lock) {

@@ -152,7 +152,7 @@ footer a{color:var(--navy);text-decoration:none;}
     <div class="logo-text">
       <div class="brand">BSD Business Brokers Israel</div>
       <div class="sub">bsd-bbi.co.il</div>
-      <div style="font-size:.6rem;color:#b7bcc8;margin-top:2px;">גרסה 28.07.2026 21:39</div>
+      <div style="font-size:.6rem;color:#b7bcc8;margin-top:2px;">גרסה 11.12.2026 14:00</div>
     </div>
   </div>
   <div class="header-title" id="pageTitle">הסכם התקשרות עם קונה פוטנציאלי</div>
@@ -554,10 +554,17 @@ document.addEventListener('DOMContentLoaded', () => {
   const cn = 'BSD-'+now.getFullYear()+'-'+String(Math.floor(Math.random()*9000)+1000);
   document.getElementById('contractNum').textContent = cn;
   document.getElementById('f_date').value = ds + ' ' + ts;
-  document.getElementById('contractBox').innerHTML = BUYER_CONTRACT_HTML;
-
   // URL params
   const p = new URLSearchParams(window.location.search);
+  // 11.12.2026 (Baruch): links with buyerTerms=20261211 show the new payment terms (fee on signing the deal with the seller,
+  // pro-rata to the buyer's installments to the seller, fully paid within 4 months). Older links keep the text they showed.
+  let buyerHtml = BUYER_CONTRACT_HTML;
+  if (p.get('buyerTerms') === '20261211') {
+    buyerHtml = buyerHtml
+      .replace('<td>תוך 7 ימים מחתימת הסכם מחייב</td>', '<td>עם חתימת ההסכם המחייב מול המוכר. בפריסת תשלומים – לפי החלוקה מול המוכר ועד 4 חודשים (סעיף 5.2)</td>')
+      .replace('<p><strong>5.2</strong> שכר הטרחה ישולם בתוך 7 ימים ממועד חתימת הסכם מחייב, אלא אם סוכם אחרת בכתב.</p>', '<p><strong>5.2</strong> שכר הטרחה ישולם ל-BSD במועד חתימת ההסכם המחייב בין הלקוח לבין המוכר. אם התמורה למוכר משולמת בתשלומים, ישולם שכר הטרחה ל-BSD באופן יחסי ובאותם מועדים שבהם משלם הלקוח למוכר, לפי חלקו של כל תשלום מתוך כלל התמורה. בכל מקרה, מלוא שכר הטרחה ישולם לא יאוחר מתום 4 חודשים ממועד חתימת ההסכם המחייב מול המוכר.</p>');
+  }
+  document.getElementById('contractBox').innerHTML = buyerHtml;
   let hasParams = false;
 
   function setField(id, val, lock) {

@@ -118,7 +118,7 @@ footer a{color:var(--navy);text-decoration:none;}
     <div>
       <div class="brand-name">BSD Business Brokers Israel</div>
       <div class="brand-sub">bsd-bbi.co.il</div>
-      <div style="font-size:.62rem;color:#a8adba;margin-top:2px;">גרסה 11.12.2026 13:20 — מילוי תנאים מסוכמים מתוך הסיכומים (מוכר וקונה)</div>
+      <div style="font-size:.62rem;color:#a8adba;margin-top:2px;">גרסה 11.12.2026 14:00 — תנאי תשלום מעודכנים + מילוי תנאים מתוך הסיכומים</div>
     </div>
     <div class="header-title-block">
       <h1>🔧 ממשק הכנת הסכם</h1>
@@ -755,9 +755,10 @@ async function generate() {
       p.set('agreementDate', document.getElementById('agreementDate').value);
     } else {
       if (agreementType === 'seller') {
-        p.set('sellerTerms', '20261122');
+        p.set('sellerTerms', '20261211');
         p.set('oneTimePayment', numFrom('oneTimePayment'));
       }
+      if (agreementType === 'buyer') p.set('buyerTerms', '20261211');
       p.set('minFee', numFrom('minFee'));
       p.set('commissionMode', commissionMode);
       if (commissionMode === 'flat') {
