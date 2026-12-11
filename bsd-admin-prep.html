@@ -118,7 +118,7 @@ footer a{color:var(--navy);text-decoration:none;}
     <div>
       <div class="brand-name">BSD Business Brokers Israel</div>
       <div class="brand-sub">bsd-bbi.co.il</div>
-      <div style="font-size:.62rem;color:#a8adba;margin-top:2px;">גרסה 11.12.2026 12:30 — מילוי תנאים מסוכמים מתוך סיכומי העסק</div>
+      <div style="font-size:.62rem;color:#a8adba;margin-top:2px;">גרסה 11.12.2026 13:20 — מילוי תנאים מסוכמים מתוך הסיכומים (מוכר וקונה)</div>
     </div>
     <div class="header-title-block">
       <h1>🔧 ממשק הכנת הסכם</h1>
@@ -505,7 +505,8 @@ document.addEventListener('DOMContentLoaded', () => {
   if (params.get('commissionType') === 'טיפול מלא') setCommissionType('טיפול מלא');
   const prefillPct = params.get('pct') || params.get('referralPct') || params.get('fullHandlingPct');
   if (prefillPct) document.getElementById('commissionPct2').value = prefillPct + '%';
-  if (qType === 'seller' && linkRecordId && (params.get('recordTable') || 'businesses') === 'businesses') loadAgreedTerms(linkRecordId);
+  const termsTable = params.get('recordTable') || (qType === 'buyer' ? 'leads' : 'businesses');
+  if ((qType === 'seller' || qType === 'buyer') && linkRecordId && (termsTable === 'businesses' || termsTable === 'leads')) loadAgreedTerms(linkRecordId, termsTable, qType);
 
   ['clientName','clientPhone','businessName','oneTimePayment','minFee','commissionPct','agreementDate','notes','commissionPct2'].forEach(id =>
     document.getElementById(id).addEventListener('input', () => {
@@ -790,7 +791,7 @@ async function generate() {
       : agreementType === 'broker' ? SIGNING_URL_BROKER
       : SIGNING_URL_BUYER;
     publishSigningUrl(baseURL, p, notesId);
-    if (agreementType === 'seller') logSentTerms();
+    if (agreementType === 'seller' || agreementType === 'buyer') logSentTerms();
     document.getElementById('linkOut').scrollIntoView({behavior:'smooth',block:'start'});
   } finally {
     generatingLink = false;
@@ -953,7 +954,7 @@ function resetForm() {
 <div class="terms-ov" id="termsOv" role="dialog" aria-modal="true"><div class="terms-box" id="termsBox"></div></div>
 
 <script>
-// 11.12.2026 (Baruch): בפתיחת הסכם מוכר מכרטיס עסק — קריאת כל הסיכומים של העסק ומילוי התנאים שסוכמו
+// 11.12.2026 (Baruch): בפתיחת הסכם מוכר/קונה מכרטיס עסק או ליד — קריאת כל הסיכומים של העסק ומילוי התנאים שסוכמו
 // (דמי פתיחת תיק, מינימום שכר הצלחה, אחוז/מדרגות עמלה, תנאים נוספים). הכל נשאר ניתן לעריכה.
 const TERMS_ENDPOINT = 'https://zcdlegcvfirwzitfxjcs.supabase.co/functions/v1/extract-agreement-terms';
 let termsFromSummaries = null;
@@ -963,8 +964,9 @@ function termsShow(html) { document.getElementById('termsBox').innerHTML = html;
 function termsClose() { document.getElementById('termsOv').classList.remove('show'); }
 function termsSrc(t) { return `<div class="terms-src">מקור: ${tEsc(t.source_label || 'סיכום')}${t.source_date ? ' מ-' + tEsc(t.source_date) : ''}</div><div class="terms-q">"${tEsc(t.quote)}"</div>`; }
 
-async function loadAgreedTerms(businessId) {
-  termsShow('<div class="terms-wait">⏳ קורא את סיכומי השיחות והפגישות של העסק…</div>');
+async function loadAgreedTerms(recordId, recordTable, kind) {
+  const isBuyer = kind === 'buyer';
+  termsShow(`<div class="terms-wait">⏳ קורא את סיכומי השיחות והפגישות ${isBuyer ? 'של הקונה' : 'של העסק'}…</div>`);
   let res = null, failReason = '';
   try {
     if (!bsdSupabase) throw new Error('nosb');
@@ -972,19 +974,21 @@ async function loadAgreedTerms(businessId) {
     const token = data && data.session && data.session.access_token;
     if (!token) { failReason = 'לא זוהתה כניסה ל-CRM בדפדפן הזה, ולכן לא ניתן היה לקרוא את הסיכומים.'; throw new Error('nologin'); }
     const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 45000);
-    const r = await fetch(TERMS_ENDPOINT, { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token, 'apikey': 'sb_publishable_baq54BVGwvtjB8c7ZiegCQ_tAXevwfN' }, body: JSON.stringify({ business_id: businessId }) });
+    const r = await fetch(TERMS_ENDPOINT, { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token, 'apikey': 'sb_publishable_baq54BVGwvtjB8c7ZiegCQ_tAXevwfN' }, body: JSON.stringify({ record_id: recordId, record_table: recordTable }) });
     clearTimeout(timer);
     res = await r.json().catch(() => null);
     if (!r.ok || !res || !res.ok) throw new Error((res && res.error) || ('http ' + r.status));
   } catch (e) {
-    termsShow(`<h3>📄 הסכם רגיל</h3><div class="terms-row missing">${tEsc(failReason || 'לא ניתן היה לקרוא את הסיכומים כרגע.')}<br>ההסכם נפתח עם ברירת המחדל: דמי פתיחת תיק 4,000 ₪, מינימום שכר הצלחה 35,000 ₪. אפשר לתקן ידנית.</div><button class="terms-ok" onclick="termsClose()">אישור</button>`);
+    termsShow(`<h3>📄 הסכם רגיל</h3><div class="terms-row missing">${tEsc(failReason || 'לא ניתן היה לקרוא את הסיכומים כרגע.')}<br>ההסכם נפתח עם ברירת המחדל: ${isBuyer ? '' : 'דמי פתיחת תיק 4,000 ₪, '}מינימום שכר הצלחה 35,000 ₪. אפשר לתקן ידנית.</div><button class="terms-ok" onclick="termsClose()">אישור</button>`);
     return;
   }
   const t = res.terms || {};
   termsFromSummaries = t;
   const rows = [];
   // דמי פתיחת תיק
-  if (t.opening_fee) { document.getElementById('oneTimePayment').value = tMoney(t.opening_fee.value);
+  if (isBuyer) {
+    if (t.opening_fee) rows.push(`<div class="terms-row">ℹ️ <b>בסיכום סוכמו דמי פתיחת תיק לקונה: ${tMoney(t.opening_fee.value)}</b> — לידיעתך בלבד: בהסכם הקונה אין סעיף דמי פתיחת תיק, ולכן זה לא נכנס להסכם.${termsSrc(t.opening_fee)}</div>`);
+  } else if (t.opening_fee) { document.getElementById('oneTimePayment').value = tMoney(t.opening_fee.value);
     rows.push(`<div class="terms-row found">✅ <b>דמי פתיחת תיק: ${tMoney(t.opening_fee.value)}</b> — בהתאם לסיכום${termsSrc(t.opening_fee)}</div>`);
   } else rows.push(`<div class="terms-row missing">⚠️ <b>דמי פתיחת תיק:</b> לא נמצא בסיכומים — הוכנס ברירת מחדל 4,000 ₪</div>`);
   // מינימום
@@ -1008,8 +1012,8 @@ async function loadAgreedTerms(businessId) {
       others.map((o, i) => `<label class="terms-other"><input type="checkbox" class="terms-other-cb" data-i="${i}" checked><span>${tEsc(o.text)}${termsSrc(o)}</span></label>`).join('') + `</div>`);
   }
   const nothing = !t.opening_fee && !t.min_fee && !t.commission_pct && !t.commission_tiers && !others.length;
-  const title = nothing ? '📄 לא נמצאו נתונים לדמי פתיחת תיק ועמלת מכירה' : '📋 לידיעתך — התנאים מולאו לפי הסיכומים';
-  const intro = nothing ? `<p style="margin-bottom:10px;">נקראו ${res.source_count || 0} סיכומים/הערות של העסק. ההסכם נפתח כהסכם רגיל.</p>` : '<p style="margin-bottom:10px;">אפשר לתקן כל ערך ידנית אחרי האישור.</p>';
+  const title = nothing ? (isBuyer ? '📄 לא נמצאו נתונים לעמלה בסיכומי הקונה' : '📄 לא נמצאו נתונים לדמי פתיחת תיק ועמלת מכירה') : '📋 לידיעתך — התנאים מולאו לפי הסיכומים';
+  const intro = nothing ? `<p style="margin-bottom:10px;">נקראו ${res.source_count || 0} סיכומים/הערות ${isBuyer ? 'של הקונה' : 'של העסק'}. ההסכם נפתח כהסכם רגיל.</p>` : '<p style="margin-bottom:10px;">אפשר לתקן כל ערך ידנית אחרי האישור.</p>';
   const extra = (res.skipped_sources ? `<div class="terms-src">${res.skipped_sources} סיכומים ישנים מאוד לא נקראו (נקראו החדשים).</div>` : '') +
     ((res.source_errors || []).length ? `<div class="terms-src">לא ניתן היה לקרוא: ${tEsc(res.source_errors.join(', '))}</div>` : '');
   termsShow(`<h3>${title}</h3>${intro}${nothing ? '' : rows.join('')}${extra}<button class="terms-ok" onclick="approveTerms()">אישור</button>`);
@@ -1033,16 +1037,18 @@ function approveTerms() {
 async function logSentTerms() {
   try {
     const rid = currentRecordId();
-    if (!rid || !bsdSupabase || waApiRecordTable() !== 'businesses') return;
+    const table = waApiRecordTable();
+    if (!rid || !bsdSupabase || (table !== 'businesses' && table !== 'leads')) return;
     const { data } = await bsdSupabase.auth.getSession();
     const uid = data && data.session && data.session.user && data.session.user.id;
     if (!uid) return;
     const comm = commissionMode === 'tiered' ? 'עמלה מדורגת: ' + describeTiers(tiers).join(' + ') : 'אחוז עמלה: ' + numFrom('commissionPct') + '%';
     const notes = document.getElementById('notes').value.trim();
-    const text = '📄 נוצר קישור להסכם מוכר. תנאים: דמי פתיחת תיק ' + tMoney(numFrom('oneTimePayment')) + ' | מינימום שכר הצלחה ' + tMoney(numFrom('minFee')) + ' | ' + comm + (notes ? ' | הערות מיוחדות: ' + notes : '');
+    const head = agreementType === 'buyer' ? '📄 נוצר קישור להסכם קונה. תנאים: ' : '📄 נוצר קישור להסכם מוכר. תנאים: דמי פתיחת תיק ' + tMoney(numFrom('oneTimePayment')) + ' | ';
+    const text = head + 'מינימום שכר הצלחה ' + tMoney(numFrom('minFee')) + ' | ' + comm + (notes ? ' | הערות מיוחדות: ' + notes : '');
     if (logSentTerms.last === rid + text) return;
     logSentTerms.last = rid + text;
-    await bsdSupabase.from('record_notes').insert({ table_name: 'businesses', record_id: rid, author_id: uid, note_text: text });
+    await bsdSupabase.from('record_notes').insert({ table_name: table, record_id: rid, author_id: uid, note_text: text });
   } catch (_) {}
 }
 </script>
