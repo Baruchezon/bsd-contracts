@@ -710,6 +710,16 @@ function initSigPad() {
   function resize() {
     const dpr = window.devicePixelRatio||1;
     const r = wrap.getBoundingClientRect();
+    // 15.12.2026: resizing a canvas erases it. Phones fire «resize» when the keyboard or address bar
+    // opens/closes, which wiped a signature that was already drawn. Keep the ink and draw it back.
+    let previous = null, prevW = 0;
+    if (canvas.width && canvas.height && canvas.style.width){
+      previous = document.createElement('canvas');
+      previous.width = canvas.width; previous.height = canvas.height;
+      previous.getContext('2d').drawImage(canvas, 0, 0);
+      prevW = parseFloat(canvas.style.width) || 0;
+    }
+    if (!r.width) return; // hidden: nothing to lay out, keep the ink
     canvas.width = r.width * dpr;
     canvas.height = 190 * dpr;
     canvas.style.width = r.width+'px';
@@ -720,20 +730,33 @@ function initSigPad() {
     ctx.lineWidth = 2.5;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+    if (previous && prevW){
+      const k = Math.min(1, r.width / prevW);
+      ctx.drawImage(previous, 0, 0, prevW * k, 190 * k);
+    }
   }
   resize();
   window.addEventListener('resize', resize);
   const ctx = canvas.getContext('2d');
-  let drawing = false, lx, ly;
+  let drawing = false, drewStroke = false, lx, ly;
   function pos(e) {
     const r = canvas.getBoundingClientRect();
     return e.touches ? {x:e.touches[0].clientX-r.left,y:e.touches[0].clientY-r.top} : {x:e.clientX-r.left,y:e.clientY-r.top};
   }
-  function start(e) { e.preventDefault(); drawing=true; const p=pos(e); lx=p.x; ly=p.y; ctx.beginPath(); ctx.moveTo(lx,ly); ph.style.display='none'; }
-  function move(e) { if(!drawing)return; e.preventDefault(); const p=pos(e); ctx.lineTo(p.x,p.y); ctx.stroke(); lx=p.x; ly=p.y; }
-  function end() { if(!drawing)return; drawing=false; hasSigned=true; wrap.classList.add('signed'); wrap.classList.remove('sig-err'); document.getElementById('sigErr').style.display='none'; }
+  function start(e) { e.preventDefault(); drawing=true; drewStroke=false; const p=pos(e); lx=p.x; ly=p.y; ctx.beginPath(); ctx.moveTo(lx,ly); ph.style.display='none'; }
+  function move(e) { if(!drawing)return; e.preventDefault(); const p=pos(e); if(p.x===lx&&p.y===ly)return; drewStroke=true; ctx.lineTo(p.x,p.y); ctx.stroke(); lx=p.x; ly=p.y; }
+  function end() { if(!drawing)return; drawing=false; if(!drewStroke){ if(!hasSigned) ph.style.display='flex'; return; } hasSigned=true; wrap.classList.add('signed'); wrap.classList.remove('sig-err'); document.getElementById('sigErr').style.display='none'; }
   canvas.addEventListener('mousedown',start); canvas.addEventListener('mousemove',move); canvas.addEventListener('mouseup',end); canvas.addEventListener('mouseleave',end);
   canvas.addEventListener('touchstart',start,{passive:false}); canvas.addEventListener('touchmove',move,{passive:false}); canvas.addEventListener('touchend',end);
+}
+// The signature that will be saved must really contain ink (15.12.2026).
+function signatureHasInk() {
+  const c = document.getElementById('sigCanvas');
+  if (!c.width || !c.height) return false;
+  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  let n = 0;
+  for (let i = 3; i < d.length; i += 4) if (d[i] > 40 && ++n > 30) return true;
+  return false;
 }
 function clearSig() {
   const canvas = document.getElementById('sigCanvas');
@@ -787,6 +810,8 @@ function validate() {
 
   if (!document.getElementById('confirmCheck').checked) { document.getElementById('confirmCheck').style.outline='2px solid red'; ok=false; }
   else { document.getElementById('confirmCheck').style.outline=''; }
+
+  if (hasSigned && !signatureHasInk()) clearSig();
 
   if (!hasSigned) { document.getElementById('sigWrap').classList.add('sig-err'); document.getElementById('sigErr').style.display='block'; ok=false; }
 
