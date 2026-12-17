@@ -744,7 +744,23 @@ async function closePrep(){
   }, 400);
 }
 
+async function checkLanguage(){
+  const id=currentRecordId();
+  try{
+    const phone=document.getElementById('clientPhone')?.value?.trim();
+    if(phone){
+      const lookup=await bsdSupabase.rpc('bsd_english_contact',{p_phone:phone});
+      if(lookup.error||lookup.data!==false)throw Error();
+    }
+    if(!id)return true;
+    const {data,error}=await bsdSupabase.from(waApiRecordTable()).select('owner_language').eq('id',id).single();
+    if(!error&&data?.owner_language==='he')return true;
+  }catch{}
+  showPrepError('התבנית הזאת מיועדת לכרטיסים בעברית בלבד. יש לבדוק את שפת הכרטיס ולהשתמש בנוסח אנגלי מאושר ללקוח באנגלית.');
+  return false;
+}
 async function generate() {
+  if(!await checkLanguage())return;
   if (!validate()) return;
   const genBtn = document.querySelector('.btn-generate');
   genBtn.disabled = true;
@@ -838,6 +854,7 @@ async function generate() {
 }
 
 async function copyLink() {
+  if(!await checkLanguage())return;
   const ok = await syncGeneratedNotesToLink();
   if (!ok || !currentURL) return;
   const text = currentURL;
@@ -851,6 +868,7 @@ async function copyLink() {
 }
 
 async function openLink() {
+  if(!await checkLanguage())return;
   const ok = await syncGeneratedNotesToLink();
   if (!ok || !currentURL) return;
   window.open(currentURL,'_blank');
@@ -881,6 +899,7 @@ function waApiRecordTable() {
   return ['leads', 'businesses', 'brokers'].includes(t) ? t : recordTableForType(agreementType);
 }
 async function sendWAApi() {
+  if(!await checkLanguage())return;
   const ok = await syncGeneratedNotesToLink();
   if (!ok || !currentURL) return;
   const signingURL = currentURL;
@@ -953,6 +972,7 @@ ${intro}
 }
 
 async function sendWA() {
+  if(!await checkLanguage())return;
   const ok = await syncGeneratedNotesToLink();
   if (!ok || !currentURL) return;
   const name  = document.getElementById('clientName').value.trim();
