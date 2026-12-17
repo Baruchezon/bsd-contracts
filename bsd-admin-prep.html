@@ -277,7 +277,7 @@ footer a{color:var(--navy);text-decoration:none;}
         <button class="btn btn-copy"  onclick="copyLink()">📋 העתק קישור</button>
         <button class="btn btn-open"  onclick="openLink()">🔍 פתח לבדיקה</button>
         <button class="btn btn-wa"    onclick="sendWA()">💬 שלח בוואטסאפ</button>
-        <button class="btn btn-wa" id="btnWaApi" style="display:none;background:#0f5132;" onclick="sendWAApi()">📲 שלח מ-077 (ניסיון)</button>
+        <button class="btn btn-wa" id="btnWaApi" style="display:none;background:#0f5132;" onclick="sendWAApi()">📲 שליחת הסכם ב 077</button>
         <button class="btn btn-reset" onclick="resetForm()">🔄 הסכם חדש</button>
       </div>
       <div style="margin-top:14px;background:#FFFBEB;border:1px solid #F59E0B;border-radius:8px;padding:11px 13px;font-size:12px;color:#78350F;">
@@ -892,17 +892,21 @@ async function sendWAApi() {
   const token = data && data.session && data.session.access_token;
   if (!token) { showPrepError('יש להתחבר ל-CRM בדפדפן הזה ואז לנסות שוב.'); return; }
   const btn = document.getElementById('btnWaApi');
+  if(btn.disabled)return;
+  const phone077=document.getElementById('clientPhone').value.trim();
+  if(!phone077||!confirm('אישור שליחת ההסכם המבוקש דרך 077 למספר '+phone077+' לאחר בדיקת הנמען ותוכן ההסכם'))return;
   btn.disabled = true;
   try {
     const r = await fetch(WA_API_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token,
       'apikey': 'sb_publishable_baq54BVGwvtjB8c7ZiegCQ_tAXevwfN' }, body: JSON.stringify({ action: 'send_agreement',
       record: { table: waApiRecordTable(), id: recordId }, signing_url: signingURL,
-      phone: document.getElementById('clientPhone').value.trim(), client_request_id: crypto.randomUUID() }) });
+      phone: phone077, confirmed_service:true, client_request_id: crypto.randomUUID() }) });
     const j = await r.json().catch(() => ({}));
+    if(j.duplicate||j.error==='uncertain'||!('ok' in j)){showPrepError('יש לבדוק את השיחה בכרטיס לפני ניסיון נוסף');return;}
     if (!j.ok) { showPrepError('השליחה מ-077 נכשלה: ' + (WA_API_ERRORS[j.error] || j.error || r.status)); return; }
-    alert(j.simulated ? 'נשלח בסימולציה (לא יצא בפועל).' : 'ההסכם נשלח מ-077 עם כפתור «לצפייה וחתימה».');
+    alert(j.simulated ? 'נשלח בסימולציה (לא יצא בפועל).' : 'ההסכם התקבל אצל ספק 077. אישור מסירה יופיע בשיחה בכרטיס.');
   } catch (e) {
-    showPrepError('השליחה מ-077 נכשלה: ' + e.message);
+    showPrepError('לא התקבל אישור. יש לבדוק בשיחה לפני ניסיון נוסף.');
   } finally { btn.disabled = false; }
 }
 
