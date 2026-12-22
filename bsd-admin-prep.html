@@ -9,7 +9,7 @@
 <title>BSD – ממשק הכנת הסכם</title>
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="../BSD-CRM/js/whatsapp-api.js?v=202612220845"></script>
+<script src="../BSD-CRM/js/whatsapp-api.js?v=202612221800"></script><script src="../BSD-CRM/js/wa-tracking.js?v=202612221800"></script>
 <style>
 :root{--navy:#1B2A4A;--navy2:#243561;--gold:#B89630;--gold2:#D4AF37;--bg:#F4F5F7;--border:#D0D5DD;--gray:#6B7280;--white:#fff;--red:#DC2626;--green:#16A34A;}
 *{box-sizing:border-box;margin:0;padding:0;}
@@ -938,6 +938,7 @@ async function sendWAApi() {
     const j=await request('send_agreement',{...choice.target,signing_url:signingURL,client_request_id:crypto.randomUUID()});
     if(!j||j.duplicate||j.error==='uncertain'||!('ok' in j)){showPrepError('יש לבדוק את השיחה בכרטיס לפני ניסיון נוסף');return;}
     if (!j.ok) { showPrepError('שליחת ההסכם דרך 077 נכשלה. ' + (j.error==='template_not_ready'?WA_API_ERRORS.template_not_ready:W.errorText(j.error))); return; }
+    if(W.delivery?.afterSend(j,request))return;
     alert(j.simulated ? 'נשלח בסימולציה (לא יצא בפועל).' : 'ההסכם התקבל אצל ספק 077. אישור מסירה יופיע בשיחה בכרטיס.');
   } catch (e) {
     showPrepError('לא התקבל אישור. יש לבדוק בשיחה לפני ניסיון נוסף.');
