@@ -559,10 +559,18 @@ document.addEventListener('DOMContentLoaded', () => {
   // 11.12.2026 (Baruch): links with buyerTerms=20261211 show the new payment terms (fee on signing the deal with the seller,
   // pro-rata to the buyer's installments to the seller, fully paid within 4 months). Older links keep the text they showed.
   let buyerHtml = BUYER_CONTRACT_HTML;
-  if (p.get('buyerTerms') === '20261211') {
+  const buyerTerms = p.get('buyerTerms');
+  if (buyerTerms === '20261211' || buyerTerms === '20261227') {
     buyerHtml = buyerHtml
       .replace('<td>תוך 7 ימים מחתימת הסכם מחייב</td>', '<td>עם חתימת ההסכם המחייב מול המוכר. בפריסת תשלומים – לפי החלוקה מול המוכר ועד 4 חודשים (סעיף 5.2)</td>')
       .replace('<p><strong>5.2</strong> שכר הטרחה ישולם בתוך 7 ימים ממועד חתימת הסכם מחייב, אלא אם סוכם אחרת בכתב.</p>', '<p><strong>5.2</strong> שכר הטרחה ישולם ל-BSD במועד חתימת ההסכם המחייב בין הלקוח לבין המוכר. אם התמורה למוכר משולמת בתשלומים, ישולם שכר הטרחה ל-BSD באופן יחסי ובאותם מועדים שבהם משלם הלקוח למוכר, לפי חלקו של כל תשלום מתוך כלל התמורה. בכל מקרה, מלוא שכר הטרחה ישולם לא יאוחר מתום 4 חודשים ממועד חתימת ההסכם המחייב מול המוכר.</p>');
+  }
+  // 27.12.2026: explicit consent clause for newly issued buyer agreements only.
+  if (buyerTerms === '20261227') {
+    buyerHtml = buyerHtml.replace(
+      '<div id="notesSection" style="display:none;">\n    <div class="sec-title">9. הערות מיוחדות</div>',
+      '<div class="sec-title">9. הסכמה לקבלת הצעות והזדמנויות עסקיות</div>\n  <p>הלקוח מאשר ומסכים כי חברת BSD תשלח אליו מעת לעת הצעות לרכישת עסקים, הזדמנויות השקעה ועדכונים עסקיים, לרבות תוכן שיווקי, באמצעות הדואר האלקטרוני ו/או וואטסאפ. הלקוח רשאי לבטל את הסכמתו בכל עת באמצעות הודעה לחברה.</p>\n\n  <div id="notesSection" style="display:none;">\n    <div class="sec-title">10. הערות מיוחדות</div>'
+    );
   }
   document.getElementById('contractBox').innerHTML = buyerHtml;
   let hasParams = false;
